@@ -55,6 +55,8 @@ export interface FilaPublica {
 export interface MesaPublica {
   combate?: { ronda: number; turno?: string; filas: FilaPublica[] }
   relojes: Reloj[]
+  /** Los PJs activos de la mesa (ids), para elegir a quién dar algo. */
+  pjs?: string[]
   actualizado: string
 }
 
@@ -69,7 +71,8 @@ export interface PjPublico {
 /** Lo que ven los jugadores: el orden de iniciativa (sin criaturas ocultas ni PG de criaturas) y los relojes visibles. */
 export function construirMesa(p: PantallaDM, filas: FilaIniciativa[], pjs: PjPublico[]): Omit<MesaPublica, 'actualizado'> {
   const relojes = (p.relojes ?? []).filter((r) => r.visible)
-  if (!p.combate.activo || p.mesaOculta) return { relojes }
+  const activos = [...p.pjs]
+  if (!p.combate.activo || p.mesaOculta) return { relojes, pjs: activos }
   const out: FilaPublica[] = filas.map((f) => {
     if (f.tipo === 'pj') {
       const pj = pjs.find((x) => `pj:${x.id}` === f.id)
@@ -86,7 +89,7 @@ export function construirMesa(p: PantallaDM, filas: FilaIniciativa[], pjs: PjPub
     return { id: f.id, tipo: f.tipo, nombre: f.nombre, valor: f.valor, condiciones: c.condiciones, salud: saludDe(c.pg, c.plantilla.pgMax) }
   })
   // Sin valores undefined: Firestore no los admite y además así la comparación es estable
-  return { combate: JSON.parse(JSON.stringify({ ronda: p.combate.ronda, turno: p.combate.turno, filas: out })), relojes }
+  return { combate: JSON.parse(JSON.stringify({ ronda: p.combate.ronda, turno: p.combate.turno, filas: out })), relojes, pjs: activos }
 }
 
 // ── Relojes

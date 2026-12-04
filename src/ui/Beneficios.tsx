@@ -103,12 +103,14 @@ export function useBeneficiosEnHoja(p: Personaje | undefined, h: Hoja | undefine
 
 /** Elegir a quién se le da algo, y darlo. Si la plantilla lleva tirada, se tira primero y todos reciben el resultado. */
 export function ModalDar({ plantilla, de, alCerrar, alDar }: { plantilla: Plantilla; de: Personaje; alCerrar: () => void; alDar?: () => void }) {
-  const { pjsCampaña, repo, tirar, errorBeneficios } = useEstado()
+  const { pjsCampaña, repo, tirar, errorBeneficios, mesa } = useEstado()
   const [elegidos, setElegidos] = useState<string[]>([])
   // El propio personaje siempre está en la lista si puede elegirse a sí mismo; los demás, de las fichas públicas
+  // Solo los PJs activos de la mesa (los que el DM tiene en su Pantalla); si el DM aún no ha elegido, todos
+  const activos = mesa?.pjs?.length ? new Set(mesa.pjs) : undefined
   const lista = [
     ...(plantilla.propio && !pjsCampaña.some((x) => x.id === de.id) ? [{ id: de.id, nombre: de.nombre }] : []),
-    ...pjsCampaña.filter((x) => plantilla.propio || x.id !== de.id),
+    ...pjsCampaña.filter((x) => (x.id === de.id ? plantilla.propio : !activos || activos.has(x.id))),
   ]
   const uno = plantilla.objetivos === 1
   const alternar = (id: string) =>
