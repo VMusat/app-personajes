@@ -123,12 +123,32 @@ function usePublicarMesa(pantalla: Pantalla, activos: { p: Personaje; h: Hoja }[
   return error
 }
 
+type VistaAncha = 'nota' | 'ambas' | 'mesa'
+const CLAVE_VISTA = 'app-personajes:pantalla-vista'
+
 export function PantallaDM() {
   const { repo, personajes, datos, objetos } = useEstado()
   const [pantalla, actualizar, error] = usePantalla()
   const [notas, setNotas] = useState<NotaSesion[]>([])
   const [errorNotas, setErrorNotas] = useState<string>()
   const [panel, setPanel] = useState<'nota' | 'mesa'>('mesa')
+  // En escritorio: la nota, la mesa o las dos a la vez (en el móvil manda «panel», una cosa cada vez)
+  const [vista, setVistaEstado] = useState<VistaAncha>(() => {
+    try {
+      const v = localStorage.getItem(CLAVE_VISTA)
+      return v === 'nota' || v === 'mesa' ? v : 'ambas'
+    } catch {
+      return 'ambas'
+    }
+  })
+  const setVista = (v: VistaAncha) => {
+    setVistaEstado(v)
+    try {
+      localStorage.setItem(CLAVE_VISTA, v)
+    } catch {
+      /* sin almacenamiento, la vista dura lo que la pestaña */
+    }
+  }
 
   useEffect(() => {
     if (!repo) return
@@ -176,6 +196,17 @@ export function PantallaDM() {
         <div className="pantalla-pestañas">
           <Pestañas valor={panel} opciones={[{ id: 'nota', texto: 'Sesión' }, { id: 'mesa', texto: 'Mesa' }]} alCambiar={setPanel} />
         </div>
+        <div className="pantalla-vista" title="Qué ocupa la pantalla">
+          <Pestañas
+            valor={vista}
+            opciones={[
+              { id: 'nota', texto: 'Sesión' },
+              { id: 'ambas', texto: 'Las dos' },
+              { id: 'mesa', texto: 'Mesa' },
+            ]}
+            alCambiar={setVista}
+          />
+        </div>
       </header>
       {errorMesa && /permission/i.test(errorMesa) && (
         <div className="aviso-banda">
@@ -187,7 +218,7 @@ export function PantallaDM() {
           Firebase no deja guardar la Pantalla del DM. Publica las reglas nuevas de <code>firestore.rules</code> en la consola de Firebase (Firestore → Rules).
         </div>
       )}
-      <div className={`pantalla-cuerpo ver-${panel}`}>
+      <div className={`pantalla-cuerpo ver-${panel} ancho-${vista}`}>
         <section className="pantalla-nota">
           <PanelNota notas={notas} pantalla={pantalla} actualizar={actualizar} />
         </section>

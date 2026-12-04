@@ -585,8 +585,14 @@ button.tarjeta-eleccion:disabled { opacity: 0.5; cursor: not-allowed; }
   .pantalla-cuerpo { flex: 1; min-height: 0; align-items: stretch; }
   .pantalla-nota, .pantalla-mesa { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 6px 80px 0; }
   .nota-cabecera { position: sticky; top: 0; z-index: 2; background: var(--fondo); padding-bottom: 4px; }
+  /* Solo una de las dos a toda la pantalla */
+  .pantalla-cuerpo.ancho-nota, .pantalla-cuerpo.ancho-mesa { grid-template-columns: minmax(0, 1fr); }
+  .pantalla-cuerpo.ancho-nota .pantalla-mesa, .pantalla-cuerpo.ancho-mesa .pantalla-nota { display: none; }
+  .pantalla-cuerpo.ancho-nota .pantalla-nota > * { max-width: 1100px; margin-inline: auto; }
+  .pantalla-cuerpo.ancho-mesa .pantalla-mesa { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); align-content: start; align-items: start; }
 }
 @media (max-width: 1000px) {
+  .pantalla-vista { display: none; }
   .pantalla-pestañas { display: block; }
   .pantalla-cuerpo { grid-template-columns: 1fr; }
   .pantalla-cuerpo.ver-mesa .pantalla-nota, .pantalla-cuerpo.ver-nota .pantalla-mesa { display: none; }
