@@ -223,11 +223,18 @@ export function PantallaDM() {
           <PanelNota notas={notas} pantalla={pantalla} actualizar={actualizar} />
         </section>
         <section className="pantalla-mesa">
-          <PanelRelojes relojes={pantalla.relojes ?? []} actualizar={actualizar} />
-          <PanelPjs activos={activos} pantalla={pantalla} actualizar={actualizar} abrirVarios={() => setVarios(true)} />
-          <PanelCombate activos={activos} pantalla={pantalla} actualizar={actualizar} />
-          <PanelEscenario pantalla={pantalla} actualizar={actualizar} presentesPjs={activos.map(({ p }) => p.nombre)} />
-          <PanelApuntes apuntes={apuntes} ronda={pantalla.combate.activo ? pantalla.combate.ronda : undefined} actualizar={actualizar} pasarANota={nota ? () => void pasarANota() : undefined} />
+          {/* Las columnas solo se notan con la mesa a toda la pantalla; si no, «display: contents» */}
+          <div className="mesa-col">
+            <PanelRelojes relojes={pantalla.relojes ?? []} actualizar={actualizar} />
+            <PanelPjs activos={activos} pantalla={pantalla} actualizar={actualizar} abrirVarios={() => setVarios(true)} />
+          </div>
+          <div className="mesa-col">
+            <PanelCombate activos={activos} pantalla={pantalla} actualizar={actualizar} />
+          </div>
+          <div className="mesa-col">
+            <PanelEscenario pantalla={pantalla} actualizar={actualizar} presentesPjs={activos.map(({ p }) => p.nombre)} />
+            <PanelApuntes apuntes={apuntes} ronda={pantalla.combate.activo ? pantalla.combate.ronda : undefined} actualizar={actualizar} pasarANota={nota ? () => void pasarANota() : undefined} />
+          </div>
         </section>
         {varios && <AplicarVarios activos={activos} pantalla={pantalla} actualizar={actualizar} alCerrar={() => setVarios(false)} />}
       </div>

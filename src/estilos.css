@@ -578,6 +578,7 @@ button.tarjeta-eleccion:disabled { opacity: 0.5; cursor: not-allowed; }
 .pantalla-pestañas { display: none; }
 .pantalla-cuerpo { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .pantalla-mesa { display: flex; flex-direction: column; gap: 16px; }
+.mesa-col { display: contents; }
 /* En pantallas anchas la ventana no se desliza: cada columna lleva su propio scroll */
 @media (min-width: 1001px) {
   .app.app-ancha { height: 100dvh; box-sizing: border-box; padding-bottom: 12px; display: flex; flex-direction: column; overflow: hidden; }
@@ -589,7 +590,9 @@ button.tarjeta-eleccion:disabled { opacity: 0.5; cursor: not-allowed; }
   .pantalla-cuerpo.ancho-nota, .pantalla-cuerpo.ancho-mesa { grid-template-columns: minmax(0, 1fr); }
   .pantalla-cuerpo.ancho-nota .pantalla-mesa, .pantalla-cuerpo.ancho-mesa .pantalla-nota { display: none; }
   .pantalla-cuerpo.ancho-nota .pantalla-nota > * { max-width: 1100px; margin-inline: auto; }
-  .pantalla-cuerpo.ancho-mesa .pantalla-mesa { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); align-content: start; align-items: start; }
+  /* Mesa a toda la pantalla: Personajes, Combate y Escenario, uno junto al otro */
+  .pantalla-cuerpo.ancho-mesa .pantalla-mesa { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .pantalla-cuerpo.ancho-mesa .mesa-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 }
 @media (max-width: 1000px) {
   .pantalla-vista { display: none; }
