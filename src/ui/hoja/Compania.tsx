@@ -9,6 +9,8 @@ import { bestiaPermitida, formaDeBestia, limiteWildShape, nombreBestia, textoCr,
 import { cargarBestias } from '../../datos/cargarBestias'
 import { modificador } from '../../motor/personaje'
 import { TextoConDados } from '../dm/FichaCriatura'
+import { ModalDar } from '../Beneficios'
+import { plantillaProtector, type Plantilla } from '../../almacen/beneficios'
 import { CONDICIONES, conSigno } from '../glosario'
 import type { PropsPestaña } from './HojaPersonaje'
 
@@ -17,6 +19,7 @@ export function Compania({ p, h, actualizar }: PropsPestaña) {
   const [editar, setEditar] = useState<{ aliado: Aliado; nuevo: boolean }>()
   const [formaNueva, setFormaNueva] = useState<{ pgTemporales: number; wildShape?: boolean }>()
   const [elegir, setElegir] = useState(false)
+  const [dando, setDando] = useState<Plantilla>()
   const aliados = p.estado.aliados ?? []
   const forma = p.estado.forma
   const sug = sugerencias(h)
@@ -60,6 +63,7 @@ export function Compania({ p, h, actualizar }: PropsPestaña) {
               editar={() => setEditar({ aliado: structuredClone(a), nuevo: false })}
               quitar={() => actualizar((x) => void (x.estado.aliados = (x.estado.aliados ?? []).filter((y) => y.id !== a.id)))}
               tirarIniciativa={() => tirar({ etiqueta: `Iniciativa · ${a.nombre}`, formula: `1d20${conSigno(a.bonoIniciativa ?? 0)}`, d20: true, personaje: p.nombre })}
+              dar={setDando}
             />
           ))}
         </div>
@@ -143,11 +147,12 @@ export function Compania({ p, h, actualizar }: PropsPestaña) {
           }}
         />
       )}
+      {dando && <ModalDar plantilla={dando} de={p} alCerrar={() => setDando(undefined)} />}
     </section>
   )
 }
 
-function TarjetaAliado({ a, personaje, cambiar, editar, quitar, tirarIniciativa }: { a: Aliado; personaje: string; cambiar: (f: (a: Aliado) => void) => void; editar: () => void; quitar: () => void; tirarIniciativa: () => void }) {
+function TarjetaAliado({ a, personaje, cambiar, editar, quitar, tirarIniciativa, dar }: { a: Aliado; personaje: string; cambiar: (f: (a: Aliado) => void) => void; editar: () => void; quitar: () => void; tirarIniciativa: () => void; dar?: (pl: Plantilla) => void }) {
   const [cantidad, setCantidad] = useState('')
   const n = Math.max(0, parseInt(cantidad, 10) || 0)
   const pct = Math.max(0, Math.min(100, (100 * a.pg) / Math.max(1, a.pgMax)))
@@ -184,7 +189,13 @@ function TarjetaAliado({ a, personaje, cambiar, editar, quitar, tirarIniciativa 
       {(a.acciones ?? []).length > 0 && (
         <div className="acciones-aliado">
           {a.acciones!.map((ac) => (
-            <p key={ac.nombre}><b><i>{ac.nombre}.</i></b> <TextoConDados texto={ac.texto} etiqueta={`${a.nombre} · ${ac.nombre}`} personaje={personaje} /></p>
+            <p key={ac.nombre}>
+              <b><i>{ac.nombre}.</i></b> <TextoConDados texto={ac.texto} etiqueta={`${a.nombre} · ${ac.nombre}`} personaje={personaje} />
+              {(() => {
+                const pl = dar && ac.nombre === 'Protector' ? plantillaProtector(ac.texto) : undefined
+                return pl ? <button className="boton-mini" onClick={() => dar!(pl)}>Dar</button> : null
+              })()}
+            </p>
           ))}
         </div>
       )}

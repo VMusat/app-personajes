@@ -8,6 +8,8 @@ import type { PropsPestaña } from './HojaPersonaje'
 import { EditorEleccion } from '../creador/EditorEleccion'
 import type { Crudo } from '../../datos/tipos'
 import type { Eleccion } from '../../motor/resolver'
+import { plantillaConjuro, type Plantilla } from '../../almacen/beneficios'
+import { ModalDar } from '../Beneficios'
 
 /** Primer dado de daño o curación del texto del conjuro (para el botón de tirar). */
 function danoConjuro(c: Crudo, nivelLanzado: number, nivelPj: number): string | undefined {
@@ -75,11 +77,7 @@ export function PestañaConjuros({ p, h, actualizar }: PropsPestaña) {
   const libro = h.resolucion.elecciones.find((e) => e.tipo === 'libro')
   const nPreparados = (clase: string) => (p.elecciones[`cls:${clase}:preparados`] ?? []).length
 
-  const gastarEspacio = (nivel: number | 'pacto') =>
-    actualizar((x) => {
-      const id = nivel === 'pacto' ? 'pacto' : `espacio:${nivel}`
-      x.estado.gastados[id] = (x.estado.gastados[id] ?? 0) + 1
-    })
+  const favoritos = p.conjurosFavoritos ?? []
 
   return (
     <div className="pestaña-conjuros">
@@ -132,7 +130,8 @@ export function PestañaConjuros({ p, h, actualizar }: PropsPestaña) {
           <h4>{NIVEL_CONJURO(nivel)}</h4>
           <ul className="lista-conjuros">
             {lista.map((c) => (
-              <li key={`${c.conjuro._clave}${c.origen}`} className={c.preparado || c.siempre || nivel === 0 ? '' : 'no-preparado'}>
+              <li key={`${c.conjuro._clave}${c.origen}`} className={`${c.preparado || c.siempre || nivel === 0 ? '' : 'no-preparado'} ${favoritos.includes(c.conjuro._clave) ? 'favorito' : ''}`}>
+                <BotonFavorito clave={c.conjuro._clave} p={p} actualizar={actualizar} />
                 <button className="enlace nombre-conjuro" onClick={() => abrirDetalle({ tipo: 'conjuro', clave: c.conjuro._clave })}>
                   {c.conjuro.name}
                   {c.conjuro._nombre !== c.conjuro.name && <small className="sutil"> ({c.conjuro._nombre})</small>}
@@ -169,18 +168,7 @@ export function PestañaConjuros({ p, h, actualizar }: PropsPestaña) {
         </section>
       ))}
 
-      {lanzando && (
-        <ModalLanzar
-          c={lanzando}
-          {...{ p, h, actualizar }}
-          alCerrar={() => setLanzando(undefined)}
-          gastar={gastarEspacio}
-          tirarDano={(nivel) => {
-            const f = danoConjuro(lanzando.conjuro, nivel, h.nivel)
-            if (f) tirar({ etiqueta: `${lanzando.conjuro.name}`, formula: f, personaje: p.nombre })
-          }}
-        />
-      )}
+      {lanzando && <LanzarConjuro c={lanzando} {...{ p, h, actualizar }} alCerrar={() => setLanzando(undefined)} />}
 
       {preparar && (
         <Modal titulo="Conjuros preparados" alCerrar={() => setPreparar(false)} ancho="ancho">
@@ -268,6 +256,79 @@ function ModalCopiarLibro({ libro, p, actualizar, alCerrar }: PropsPestaña & { 
   )
 }
 
+/** Estrella para marcar un conjuro como favorito: los favoritos salen arriba en la pestaña Combate. */
+function BotonFavorito({ clave, p, actualizar }: { clave: string } & Pick<PropsPestaña, 'p' | 'actualizar'>) {
+  const es = (p.conjurosFavoritos ?? []).includes(clave)
+  return (
+    <button
+      className={`boton-favorito ${es ? 'activo' : ''}`}
+      aria-pressed={es}
+      aria-label={es ? 'Quitar de favoritos' : 'Marcar como favorito'}
+      title={es ? 'Quitar de favoritos' : 'Favorito: sale arriba en Combate'}
+      onClick={() =>
+        actualizar((x) => {
+          const v = x.conjurosFavoritos ?? []
+          x.conjurosFavoritos = v.includes(clave) ? v.filter((k) => k !== clave) : [...v, clave]
+        })
+      }
+    >
+      {es ? '★' : '☆'}
+    </button>
+  )
+}
+
+/** Los conjuros favoritos, arriba en la pestaña Combate, listos para lanzar. */
+export function ConjurosFavoritos({ p, h, actualizar }: PropsPestaña) {
+  const [lanzando, setLanzando] = useState<ConjuroHoja>()
+  const favs = p.conjurosFavoritos ?? []
+  const lista = favs
+    .map((k) => h.conjuros.find((c) => c.conjuro._clave === k))
+    .filter((c): c is ConjuroHoja => !!c)
+    .sort((a, b) => a.conjuro.level - b.conjuro.level || a.conjuro.name.localeCompare(b.conjuro.name))
+  if (!lista.length) return null
+  return (
+    <section className="conjuros-favoritos">
+      <h3>Conjuros favoritos</h3>
+      <ul className="lista-conjuros">
+        {lista.map((c) => (
+          <li key={c.conjuro._clave} className="favorito">
+            <BotonFavorito clave={c.conjuro._clave} p={p} actualizar={actualizar} />
+            <button className="enlace nombre-conjuro" onClick={() => abrirDetalle({ tipo: 'conjuro', clave: c.conjuro._clave })}>{c.conjuro.name}</button>
+            <small className="sutil">
+              {c.conjuro.level ? `Nivel ${c.conjuro.level}` : 'Truco'} · {tiempoConjuro(c.conjuro)} · {alcanceConjuro(c.conjuro)}
+              {duracionConjuro(c.conjuro).startsWith('Concentration') && <> · <Termino t="C" /></>}
+            </small>
+            <button className="boton-mini" onClick={() => setLanzando(c)}>Lanzar</button>
+          </li>
+        ))}
+      </ul>
+      {lanzando && <LanzarConjuro c={lanzando} {...{ p, h, actualizar }} alCerrar={() => setLanzando(undefined)} />}
+    </section>
+  )
+}
+
+/** Lanzar un conjuro: gasta el espacio, tira lo que haya que tirar y, si se lanza sobre aliados, deja elegirlos. */
+function LanzarConjuro({ c, p, h, actualizar, alCerrar }: PropsPestaña & { c: ConjuroHoja; alCerrar: () => void }) {
+  const tirar = useEstado((s) => s.tirar)
+  const gastar = (nivel: number | 'pacto') =>
+    actualizar((x) => {
+      const id = nivel === 'pacto' ? 'pacto' : `espacio:${nivel}`
+      x.estado.gastados[id] = (x.estado.gastados[id] ?? 0) + 1
+    })
+  return (
+    <ModalLanzar
+      c={c}
+      {...{ p, h, actualizar }}
+      alCerrar={alCerrar}
+      gastar={gastar}
+      tirarDano={(nivel) => {
+        const f = danoConjuro(c.conjuro, nivel, h.nivel)
+        if (f) tirar({ etiqueta: c.conjuro.name, formula: f, personaje: p.nombre })
+      }}
+    />
+  )
+}
+
 /** V, S, M sin el texto del material (el detalle lo muestra completo). */
 function ComponentesCortos({ c }: { c: Crudo }) {
   const k = c.components ?? {}
@@ -291,6 +352,9 @@ function ModalLanzar({ c, p, h, actualizar, alCerrar, gastar, tirarDano }: Props
   const ataque = (c.conjuro.spellAttack as string[] | undefined)?.length
   const salvacion = (c.conjuro.savingThrow as string[] | undefined)?.[0]
   const dano = danoConjuro(c.conjuro, nivel, h.nivel)
+  // Conjuros que se lanzan sobre aliados (Aid, Bless, curaciones...): después de lanzar, se elige a quién
+  const [dando, setDando] = useState<Plantilla>()
+  const mod = h.car[c.car].mod
 
   const lanzar = (o?: (typeof opciones)[number]) => {
     if (o) {
@@ -298,10 +362,17 @@ function ModalLanzar({ c, p, h, actualizar, alCerrar, gastar, tirarDano }: Props
       else gastar(o.id)
     }
     if (concentracion) actualizar((x) => void (x.estado.concentracion = c.conjuro.name))
+    const plantilla = plantillaConjuro(c.conjuro.name, o?.nivel ?? nivel, mod)
+    if (plantilla) {
+      setDando(plantilla)
+      return
+    }
     if (ataque) tirar({ etiqueta: `Ataque: ${c.conjuro.name}`, formula: `1d20${conSigno(c.ataque + h.penalizacionD20)}`, d20: true, personaje: p.nombre, dano: dano ? { formula: danoConjuro(c.conjuro, o?.nivel ?? nivel, h.nivel)!, tipo: '' } : undefined })
     else if (dano) tirarDano(o?.nivel ?? nivel)
     alCerrar()
   }
+
+  if (dando) return <ModalDar plantilla={dando} de={p} alCerrar={alCerrar} />
 
   return (
     <Modal titulo={`Lanzar ${c.conjuro.name}`} alCerrar={alCerrar}>

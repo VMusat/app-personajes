@@ -16,6 +16,10 @@ export interface PeticionTirada {
   /** Daño asociado (para lanzar tras un ataque). */
   dano?: { formula: string; tipo: string }
   personaje?: string
+  /** Se suma a una tirada ya hecha (Bardic Inspiration, Bless...): su total, su d20 natural y su daño. */
+  sobre?: ResultadoTirada
+  /** Beneficio que se suma (para no sumar el mismo dos veces a la misma tirada). */
+  beneficio?: string
   /** Se llama con el resultado (p. ej. para guardar una tirada de HP). */
   alTerminar?: (r: ResultadoTirada) => void
 }
@@ -35,6 +39,8 @@ export interface ResultadoTirada {
   fecha: number
   personaje?: string
   dano?: { formula: string; tipo: string }
+  /** Beneficios ya sumados a esta tirada. */
+  añadidos?: string[]
 }
 
 export function parsearFormula(f: string): Termino[] {
@@ -125,6 +131,26 @@ export function resolverTirada(p: PeticionTirada, valores?: number[][]): Resulta
       dados.push({ caras: t.caras, valores: vals, signo: t.signo })
       total += t.signo * vals.reduce((a, b) => a + b, 0)
       if (p.d20 && t.caras === 20 && t.n === 1) natural = vals[0]
+    }
+  }
+  // Sumado a otra tirada: el resultado es el de antes más este dado, y conserva su d20 y su daño
+  const s = p.sobre
+  if (s) {
+    return {
+      id: Math.random().toString(36).slice(2),
+      etiqueta: p.etiqueta,
+      formula: `${s.formula}+${p.formula}`,
+      total: s.total + total,
+      dados: [...s.dados, ...dados],
+      modificador: s.modificador + modificador,
+      natural: s.natural,
+      ventaja: s.ventaja,
+      critico: s.critico,
+      pifia: s.pifia,
+      fecha: Date.now(),
+      personaje: p.personaje ?? s.personaje,
+      dano: s.dano,
+      añadidos: [...(s.añadidos ?? []), ...(p.beneficio ? [p.beneficio] : [])],
     }
   }
   return {

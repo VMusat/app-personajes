@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useEstado, vistaDeHash } from './estado/store'
+import { recordarAntesDeMesa, useEstado, vistaDeHash } from './estado/store'
 import { cargarDatos } from './datos/cargar'
 import { firebaseConfigurado } from './firebase/config'
 import { repoLocal, type Repo } from './almacen/repo'
@@ -16,6 +16,7 @@ import { Guia } from './ui/Guia'
 import { PantallaDM } from './ui/dm/PantallaDM'
 import { Bestiario } from './ui/dm/Bestiario'
 import { VistaMesa } from './ui/VistaMesa'
+import { useSincronizarBeneficios } from './ui/Beneficios'
 
 // Una sola instancia: Firebase no admite inicializarse dos veces (React StrictMode monta los efectos dos veces)
 let promesaRepo: Promise<Repo> | undefined
@@ -71,9 +72,16 @@ export default function App() {
     }
   }, [repo, usuario, campaña, set])
 
+  // Lo que unos PJs les dan a otros (y las fichas públicas para elegir aliados)
+  useSincronizarBeneficios()
+
   // Enrutado por hash
   useEffect(() => {
-    const alCambiar = () => set({ vista: vistaDeHash(location.hash) })
+    const alCambiar = () => {
+      const v = vistaDeHash(location.hash)
+      recordarAntesDeMesa(v)
+      set({ vista: v })
+    }
     alCambiar()
     window.addEventListener('hashchange', alCambiar)
     return () => window.removeEventListener('hashchange', alCambiar)

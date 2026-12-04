@@ -1,7 +1,8 @@
 // Implementación del almacén con Firebase: login con Google y Firestore con caché offline.
 // Estructura: campanas/{id} (nombre, dms, miembros) con subcolecciones personajes, objetos y tiradas,
 // «dm» (solo el DM): el documento «pantalla», las notas de sesión («sesion-<id>») y el Bestiario («criatura-<id>»),
-// y «publico/mesa»: la mesa que ven los jugadores (iniciativa y relojes), que solo publica el DM.
+// «publico/mesa»: la mesa que ven los jugadores (iniciativa y relojes), que solo publica el DM;
+// «fichas»: nombre e id de cada personaje, para elegirlo como aliado; y «beneficios»: lo que unos PJs dan a otros.
 // Los personajes se guardan serializados en el campo «datos» (sus claves internas contienen «/» y «|»).
 import { initializeApp } from 'firebase/app'
 import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth'
@@ -16,6 +17,7 @@ import type { ObjetoCampaña } from '../almacen/objetosCampaña'
 import type { ImagenSesion, NotaSesion, PantallaDM } from '../almacen/pantalla'
 import type { Criatura } from '../almacen/criaturas'
 import type { MesaPublica } from '../almacen/mesa'
+import type { Beneficio, PjCampaña } from '../almacen/beneficios'
 
 export function repoFirebase(): Repo {
   const app = initializeApp(firebaseConfig)
@@ -85,6 +87,8 @@ export function repoFirebase(): Repo {
         actualizado: datos.actualizado,
         datos: JSON.stringify(datos),
       })
+      // La ficha pública (nombre e id) para que los demás puedan elegirlo como aliado
+      await setDoc(doc(campRef, 'fichas', p.id), { propietario, nombre: p.nombre }).catch(() => {})
     },
     async borrarPersonaje(id) {
       await deleteDoc(doc(campRef, 'personajes', id))
@@ -201,6 +205,33 @@ export function repoFirebase(): Repo {
     },
     async publicarMesa(m) {
       await setDoc(doc(campRef, 'publico', 'mesa'), { datos: JSON.stringify(m) })
+    },
+    pjsCampaña(cb, alError) {
+      if (!usuario) return () => {}
+      return onSnapshot(
+        collection(campRef, 'fichas'),
+        (snap) => cb(snap.docs.map((d) => ({ id: d.id, nombre: String(d.data().nombre ?? ''), propietario: d.data().propietario as string | undefined }))),
+        (e) => alError?.(e),
+      )
+    },
+    async publicarPj(p) {
+      if (!usuario) return
+      await setDoc(doc(campRef, 'fichas', p.id), { propietario: p.propietario ?? usuario.uid, nombre: p.nombre })
+    },
+    beneficios(cb, alError) {
+      if (!usuario) return () => {}
+      return onSnapshot(
+        collection(campRef, 'beneficios'),
+        (snap) => cb(snap.docs.map((d) => JSON.parse(d.data().datos) as Beneficio)),
+        (e) => alError?.(e),
+      )
+    },
+    async darBeneficio(b) {
+      if (!usuario) return
+      await setDoc(doc(campRef, 'beneficios', b.id), { para: b.para, uid: usuario.uid, fecha: b.fecha, datos: JSON.stringify(b) })
+    },
+    async borrarBeneficio(id) {
+      await deleteDoc(doc(campRef, 'beneficios', id))
     },
   }
 }

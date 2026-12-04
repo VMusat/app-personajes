@@ -1,6 +1,6 @@
 // La mesa que ven los jugadores: el orden de iniciativa del combate y los relojes que el DM enseña.
 // La publica la Pantalla del DM; aquí solo se lee. Sirve también para una pantalla grande en la mesa.
-import { ir, useEstado } from '../estado/store'
+import { ir, useEstado, volverDeMesa } from '../estado/store'
 import { formatoTiempo, restanteReloj, TEXTO_SALUD, type MesaPublica, type Reloj } from '../almacen/mesa'
 import { RelojVista, useAhora } from './dm/Herramientas'
 
@@ -20,7 +20,7 @@ export function VistaMesa() {
   return (
     <div className="vista-mesa">
       <header className="fila cabecera-mesa">
-        <button className="boton secundario" onClick={() => ir({ tipo: 'inicio' })}>←</button>
+        <button className="boton secundario" onClick={volverDeMesa}>←</button>
         <h1>La mesa</h1>
         {mesa?.combate && <span className="insignia">Ronda {mesa.combate.ronda}</span>}
       </header>

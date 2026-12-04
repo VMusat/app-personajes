@@ -23,6 +23,7 @@ import DISOLUCION from '../../setting/disolucion.json'
 import { aplicarEquipo, equipoPendiente } from '../equipo'
 import { Compania } from './Compania'
 import { ListaElecciones } from '../creador/Creador'
+import { BeneficiosRecibidos, useBeneficiosEnHoja } from '../Beneficios'
 
 export type Act = (f: (p: Personaje) => void) => void
 export type PropsPestaña = { p: Personaje; h: Hoja; actualizar: Act }
@@ -46,6 +47,7 @@ export function HojaPersonaje({ id, pestañaInicial }: { id: string; pestañaIni
       return undefined
     }
   }, [p, datos, objetos])
+  useBeneficiosEnHoja(p, h, actualizar)
   if (!p || !datos) return <p className="pantalla-centro">Personaje no encontrado.</p>
   if (!h) return <p className="pantalla-centro">No se pudo calcular la hoja. Revisa las elecciones del personaje.</p>
 
@@ -114,6 +116,7 @@ export function HojaPersonaje({ id, pestañaInicial }: { id: string; pestañaIni
       )}
 
       <BarraVital {...props} />
+      <BeneficiosRecibidos {...props} />
       <Compania {...props} />
 
       <Pestañas valor={pestaña} opciones={pestañas} alCambiar={setPestaña} />
@@ -207,6 +210,7 @@ function BarraVital({ p, h, actualizar }: PropsPestaña) {
           <span className="etq">HP</span>
           <b className={hp === 0 ? 'error' : ''}>{hp}</b>
           <span>/ {h.pgMax}</span>
+          {(p.estado.bonosPgMax ?? []).map((b) => <span key={b.id} className="temp" title={`${b.nombre}${b.de ? `, de ${b.de}` : ''}`}>(+{b.cantidad} {b.nombre})</span>)}
           {p.estado.pgTemporales > 0 && <span className="temp">+{p.estado.pgTemporales} temp</span>}
         </div>
         <div className="hp-barra"><div style={{ width: `${pct}%` }} className={pct < 25 ? 'baja' : pct < 50 ? 'media' : ''} /></div>
@@ -312,6 +316,8 @@ function BarraVital({ p, h, actualizar }: PropsPestaña) {
 
 function ModalDescanso({ tipo, p, h, actualizar, alCerrar }: PropsPestaña & { tipo: 'corto' | 'largo'; alCerrar: () => void }) {
   const tirar = useEstado((s) => s.tirar)
+  const repo = useEstado((s) => s.repo)
+  const beneficios = useEstado((s) => s.beneficios)
   const datos = useEstado((s) => s.datos)
   // Lo que se puede cambiar tras un descanso largo (Skill Versatility, Severed from Dreams, maestrías...).
   // Los conjuros preparados tienen su propia ventana en la pestaña Conjuros.
@@ -333,7 +339,10 @@ function ModalDescanso({ tipo, p, h, actualizar, alCerrar }: PropsPestaña & { t
       delete g.pacto
       if (tipo === 'largo') {
         for (let n = 1; n <= 9; n++) delete g[`espacio:${n}`]
-        x.estado.pgActuales = h.pgMax
+        // Lo que dieron los aliados se acaba (Aid dura 8 horas; los dados y los efectos, mucho menos)
+        const bonos = (x.estado.bonosPgMax ?? []).reduce((s, b) => s + b.cantidad, 0)
+        x.estado.bonosPgMax = []
+        x.estado.pgActuales = h.pgMax - bonos
         x.estado.pgTemporales = 0
         x.estado.dadosGolpeGastados = {}
         x.estado.salvacionesMuerte = { exitos: 0, fallos: 0 }
@@ -343,6 +352,7 @@ function ModalDescanso({ tipo, p, h, actualizar, alCerrar }: PropsPestaña & { t
         x.estado.activos = []
       }
     })
+    if (tipo === 'largo') for (const b of beneficios.filter((b) => b.para === p.id)) void repo?.borrarBeneficio(b.id).catch(() => {})
     alCerrar()
   }
 

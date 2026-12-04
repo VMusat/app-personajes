@@ -271,6 +271,22 @@ button.tarjeta-eleccion:disabled { opacity: 0.5; cursor: not-allowed; }
 .lista-conjuros { list-style: none; padding: 0; margin: 0; }
 .lista-conjuros li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 5px 0; border-bottom: 1px solid var(--borde); }
 .lista-conjuros li.no-preparado { opacity: 0.55; }
+/* Favoritos: estrella al lado del nombre; salen arriba en Combate */
+.boton-favorito { background: none; border: none; cursor: pointer; font-size: 1.15em; line-height: 1; padding: 0 2px; color: var(--texto-suave); }
+.boton-favorito.activo { color: var(--aviso); }
+.lista-conjuros li.favorito .nombre-conjuro { font-weight: 600; }
+.conjuros-favoritos { margin-bottom: 14px; }
+/* Lo que dan los aliados */
+.beneficios-recibidos { background: var(--fondo-2); border: 1px solid var(--borde); border-left: 3px solid var(--acento); border-radius: var(--radio); padding: 8px 12px; margin: 0 0 12px; }
+.beneficios-recibidos h3 { margin: 0 0 4px; font-size: 1rem; }
+.beneficios-recibidos ul { list-style: none; padding: 0; margin: 0; }
+.beneficios-recibidos li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--borde); }
+.beneficios-recibidos li:last-child { border-bottom: none; }
+.beneficios-recibidos li > span { flex: 1; min-width: 0; }
+.beneficio-texto { display: block; color: var(--texto-suave); }
+.lista-aliados-dar { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px; margin: 10px 0; }
+.lista-aliados-dar .interruptor { border: 1px solid var(--borde); border-radius: 8px; padding: 6px 8px; cursor: pointer; }
+.lista-aliados-dar .interruptor.activo { border-color: var(--acento); background: var(--acento-suave); }
 .lista-conjuros small { flex: 1; min-width: 180px; }
 .nombre-conjuro { font-weight: 600; }
 .datos-conjuro { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 8px 0; }

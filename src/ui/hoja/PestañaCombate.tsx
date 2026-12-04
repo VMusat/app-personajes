@@ -7,6 +7,9 @@ import type { PropsPestaña } from './HojaPersonaje'
 import { abrirDetalle } from '../Detalle'
 import { Acciones } from './Acciones'
 import { TextoConDados } from '../dm/FichaCriatura'
+import { ConjurosFavoritos } from './PestañaConjuros'
+import { ModalDar } from '../Beneficios'
+import { plantillaInspiracion, plantillaNota, type Plantilla } from '../../almacen/beneficios'
 
 export type ModoD20 = 'normal' | 'ventaja' | 'desventaja'
 
@@ -29,6 +32,8 @@ export function PestañaCombate({ p, h, actualizar }: PropsPestaña) {
   const ventaja = modo === 'normal' ? undefined : modo
   const pen = h.penalizacionD20
   const maestrias = useEstado((s) => s.datos?.maestrias ?? [])
+  // Dar algo a un aliado (Bardic Inspiration, Inspiring Leader...): la plantilla y lo que se gasta al darlo
+  const [dando, setDando] = useState<{ plantilla: Plantilla; gastar?: () => void }>()
 
   const alternarActivo = (nombre: string) =>
     actualizar((x) => {
@@ -38,6 +43,8 @@ export function PestañaCombate({ p, h, actualizar }: PropsPestaña) {
 
   return (
     <div className="pestaña-combate">
+      <ConjurosFavoritos p={p} h={h} actualizar={actualizar} />
+
       {h.activables.length > 0 && (
         <section>
           <h3>Efectos activos</h3>
@@ -133,6 +140,16 @@ export function PestañaCombate({ p, h, actualizar }: PropsPestaña) {
                     🎲
                   </button>
                 )}
+                {r.nombre === 'Bardic Inspiration' && r.dado && (
+                  <button
+                    className="boton-mini"
+                    disabled={gastados >= r.max}
+                    title={gastados >= r.max ? 'No te quedan usos' : 'Dar a un aliado (gasta un uso)'}
+                    onClick={() => setDando({ plantilla: plantillaInspiracion(r.dado!), gastar: () => actualizar((x) => void (x.estado.gastados[r.id] = (x.estado.gastados[r.id] ?? 0) + 1)) })}
+                  >
+                    Dar
+                  </button>
+                )}
                 {r.id.startsWith('man:') && (
                   <button className="boton-mini" aria-label="Quitar" onClick={() => actualizar((x) => void (x.recursosManuales = x.recursosManuales.filter((m) => `man:${m.id}` !== r.id)))}>✕</button>
                 )}
@@ -204,13 +221,20 @@ export function PestañaCombate({ p, h, actualizar }: PropsPestaña) {
           <h3>A tener en cuenta</h3>
           <ul className="lista-notas-rasgos">
             {h.notas.map((n, i) => (
-              <li key={i}><TextoConDados texto={n.texto} etiqueta={n.texto.split(':')[0].replace(/\s*\(.*$/, '')} personaje={p.nombre} /> <small className="sutil">— {n.origen}</small></li>
+              <li key={i}>
+                <TextoConDados texto={n.texto} etiqueta={n.texto.split(':')[0].replace(/\s*\(.*$/, '')} personaje={p.nombre} /> <small className="sutil">— {n.origen}</small>
+                {(() => {
+                  const pl = plantillaNota(n.texto)
+                  return pl ? <button className="boton-mini" onClick={() => setDando({ plantilla: pl })}>Dar</button> : null
+                })()}
+              </li>
             ))}
           </ul>
         </section>
       )}
 
       <Acciones h={h} nombrePj={p.nombre} ventaja={ventaja} />
+      {dando && <ModalDar plantilla={dando.plantilla} de={p} alDar={dando.gastar} alCerrar={() => setDando(undefined)} />}
     </div>
   )
 }

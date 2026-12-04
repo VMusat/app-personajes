@@ -346,7 +346,9 @@ export function derivar(p: Personaje, d: Datos, catalogo: ObjetoCampaña[] = [])
 
   // ── PG
   const pgNivel = bonos('pgPorNivel')
-  const pgMax = Math.max(1, r.pgPorNivel.reduce((s, v) => s + v, 0) + nivel * (mod('con') + pgNivel) + bonos('pgMax'))
+  // Los PG máximos que dan otros (Aid) se suman al final
+  const pgMaxOtros = (p.estado.bonosPgMax ?? []).reduce((s, b) => s + b.cantidad, 0)
+  const pgMax = Math.max(1, r.pgPorNivel.reduce((s, v) => s + v, 0) + nivel * (mod('con') + pgNivel) + bonos('pgMax')) + pgMaxOtros
   const dadosGolpe = r.clases.map((c) => ({ caras: c.clase.hd.faces, total: c.nivel }))
 
   // ── Ataques

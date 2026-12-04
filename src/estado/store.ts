@@ -6,6 +6,7 @@ import type { ObjetoCampaña } from '../almacen/objetosCampaña'
 import type { InfoCampaña, Repo, SolicitudAcceso, TiradaCompartida, Usuario } from '../almacen/repo'
 import type { PeticionTirada, ResultadoTirada } from '../dados/tiradas'
 import type { MesaPublica } from '../almacen/mesa'
+import type { Beneficio, PjCampaña } from '../almacen/beneficios'
 
 export type Vista =
   | { tipo: 'inicio' }
@@ -32,6 +33,14 @@ interface Estado {
   solicitudes: SolicitudAcceso[]
   /** La mesa que publica el DM (combate y relojes). */
   mesa: MesaPublica | null
+  /** Los personajes de la campaña (nombre e id), para elegir aliados. */
+  pjsCampaña: PjCampaña[]
+  /** Lo que unos PJs les dan a otros. */
+  beneficios: Beneficio[]
+  /** Si Firebase no deja leer los beneficios (reglas sin publicar). */
+  errorBeneficios?: string
+  /** Hoja de personaje abierta en esta pestaña: sus beneficios los aplica la propia hoja. */
+  hojaAbierta?: string
   vista: Vista
   /** Historial local de tiradas. */
   tiradas: ResultadoTirada[]
@@ -48,6 +57,8 @@ export const useEstado = create<Estado>((set) => ({
   tiradasCompartidas: [],
   solicitudes: [],
   mesa: null,
+  pjsCampaña: [],
+  beneficios: [],
   vista: { tipo: 'inicio' },
   tiradas: [],
   colaTiradas: [],
@@ -90,7 +101,33 @@ export function vistaDeHash(h: string): Vista {
   return { tipo: 'inicio' }
 }
 
+const CLAVE_ANTES_MESA = 'vista-antes-de-mesa'
+
+/** Al salir de la vista de mesa se vuelve a donde se estaba (la hoja o la Pantalla del DM), no al inicio. */
+export function volverDeMesa() {
+  let v: Vista = { tipo: 'inicio' }
+  try {
+    const g = sessionStorage.getItem(CLAVE_ANTES_MESA)
+    if (g) v = JSON.parse(g) as Vista
+  } catch {
+    // sin almacenamiento: al inicio
+  }
+  ir(v.tipo === 'mesa' ? { tipo: 'inicio' } : v)
+}
+
+/** Al entrar en la vista de mesa (por botón o por la dirección), apunta de dónde se viene. */
+export function recordarAntesDeMesa(nueva: Vista) {
+  const actual = useEstado.getState().vista
+  if (nueva.tipo !== 'mesa' || actual.tipo === 'mesa') return
+  try {
+    sessionStorage.setItem(CLAVE_ANTES_MESA, JSON.stringify(actual))
+  } catch {
+    // sin almacenamiento
+  }
+}
+
 export function ir(v: Vista) {
+  recordarAntesDeMesa(v)
   const h =
     v.tipo === 'inicio' ? '#/' :
     v.tipo === 'almacen' ? '#/almacen' :

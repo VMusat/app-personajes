@@ -5,6 +5,7 @@ import type { ObjetoCampaña } from './objetosCampaña'
 import type { ImagenSesion, NotaSesion, PantallaDM } from './pantalla'
 import type { Criatura } from './criaturas'
 import type { MesaPublica } from './mesa'
+import type { Beneficio, PjCampaña } from './beneficios'
 
 export interface Usuario {
   uid: string
@@ -80,6 +81,13 @@ export interface Repo {
   /** La mesa que ven los jugadores (todos la leen; solo el DM la publica). */
   mesa(cb: (m: MesaPublica | null) => void): Cancelar
   publicarMesa(m: MesaPublica): Promise<void>
+  /** Los personajes de la campaña que todos ven, para elegirlos como aliados (solo nombre e id). */
+  pjsCampaña(cb: (ps: PjCampaña[]) => void, alError?: (e: Error) => void): Cancelar
+  publicarPj(p: PjCampaña): Promise<void>
+  /** Lo que unos PJs les dan a otros (Bardic Inspiration, Aid...). Todos los leen; cualquiera los da o los gasta. */
+  beneficios(cb: (bs: Beneficio[]) => void, alError?: (e: Error) => void): Cancelar
+  darBeneficio(b: Beneficio): Promise<void>
+  borrarBeneficio(id: string): Promise<void>
 }
 
 // ── Modo local
@@ -111,6 +119,7 @@ export function repoLocal(): Repo {
     imagenes: new Set<(is: ImagenSesion[]) => void>(),
     criaturas: new Set<(cs: Criatura[]) => void>(),
     mesa: new Set<(m: MesaPublica | null) => void>(),
+    beneficios: new Set<(bs: Beneficio[]) => void>(),
   }
   const usuario: Usuario = { uid: 'local', nombre: 'Este navegador', email: '' }
   const avisar = () => {
@@ -130,6 +139,8 @@ export function repoLocal(): Repo {
     oyentes.criaturas.forEach((cb) => cb(cs))
     const m = leer<MesaPublica | null>('mesa', null)
     oyentes.mesa.forEach((cb) => cb(m))
+    const bs = leer<Beneficio[]>('beneficios', [])
+    oyentes.beneficios.forEach((cb) => cb(bs))
   }
   window.addEventListener('storage', (e) => {
     if (e.key?.startsWith(CLAVE)) avisar()
@@ -248,6 +259,27 @@ export function repoLocal(): Repo {
     },
     async publicarMesa(m) {
       escribir('mesa', m)
+      avisar()
+    },
+    // En local todos los personajes están en este navegador
+    pjsCampaña(cb) {
+      const enviar = (ps: Personaje[]) => cb(ps.map((p) => ({ id: p.id, nombre: p.nombre, propietario: p.propietario })))
+      oyentes.personajes.add(enviar)
+      enviar(leer('personajes', []))
+      return () => oyentes.personajes.delete(enviar)
+    },
+    async publicarPj() {},
+    beneficios(cb) {
+      oyentes.beneficios.add(cb)
+      cb(leer('beneficios', []))
+      return () => oyentes.beneficios.delete(cb)
+    },
+    async darBeneficio(b) {
+      escribir('beneficios', [...leer<Beneficio[]>('beneficios', []).filter((x) => x.id !== b.id), b])
+      avisar()
+    },
+    async borrarBeneficio(id) {
+      escribir('beneficios', leer<Beneficio[]>('beneficios', []).filter((x) => x.id !== id))
       avisar()
     },
   }

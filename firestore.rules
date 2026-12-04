@@ -5,6 +5,7 @@ rules_version = '2';
 // - Solo el DM crea y edita objetos de la campaña.
 // - Solo el DM lee y escribe la Pantalla del DM y las notas de sesión (colección «dm»).
 // - Todos leen la mesa compartida (colección «publico»); solo el DM la escribe.
+// - Todos leen las fichas públicas (nombre de cada personaje) y los beneficios que se dan entre PJs.
 service cloud.firestore {
   match /databases/{database}/documents {
     function campana(c) {
@@ -55,6 +56,24 @@ service cloud.firestore {
       match /publico/{d} {
         allow read: if esMiembro(c);
         allow write: if esDM(c);
+      }
+
+      // Nombre e id de cada personaje, para que los demás puedan elegirlo como aliado.
+      // Cada jugador publica la de sus personajes; el DM, cualquiera.
+      match /fichas/{p} {
+        allow read: if esMiembro(c);
+        allow create, update: if esDM(c)
+          || (esMiembro(c) && request.resource.data.propietario == request.auth.uid
+              && (resource == null || resource.data.propietario == request.auth.uid));
+        allow delete: if esDM(c) || (esMiembro(c) && resource.data.propietario == request.auth.uid);
+      }
+
+      // Lo que unos PJs les dan a otros (Bardic Inspiration, Aid, curación...).
+      // Lo crea quien lo da; lo gasta o lo quita quien lo recibe (o quien lo dio).
+      match /beneficios/{b} {
+        allow read: if esMiembro(c);
+        allow create: if esMiembro(c) && request.resource.data.uid == request.auth.uid;
+        allow delete: if esMiembro(c);
       }
 
       match /tiradas/{t} {

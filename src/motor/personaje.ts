@@ -51,6 +51,10 @@ export interface EstadoJuego {
   aliados?: Aliado[]
   /** Forma adoptada (Wild Shape...). */
   forma?: Forma
+  /** PG máximos que le han dado otros (Aid): se suman al máximo hasta quitarlos o el descanso largo. */
+  bonosPgMax?: { id: string; nombre: string; cantidad: number; de?: string }[]
+  /** Beneficios de otros PJs ya aplicados (para no aplicarlos dos veces). */
+  beneficiosAplicados?: string[]
 }
 
 /** Cómo entra en la iniciativa algo que trae un PJ (2024): propia, justo después del PJ o dentro de su turno. */
@@ -130,6 +134,8 @@ export interface Personaje {
   detalles: Record<string, string>
   notas: Nota[]
   recursosManuales: RecursoManual[]
+  /** Conjuros marcados como favoritos (claves): salen arriba en Combate. */
+  conjurosFavoritos?: string[]
   creado: string
   actualizado: string
 }

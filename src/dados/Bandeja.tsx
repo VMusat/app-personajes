@@ -99,7 +99,7 @@ function Dado({ d, rodando, critico, pifia }: { d: DadoVisible; rodando: boolean
 }
 
 export function Bandeja() {
-  const { colaTiradas, set, tirar } = useEstado()
+  const { colaTiradas, set, tirar, personajes, beneficios, repo } = useEstado()
   const [activo, setActivo] = useState<ResultadoTirada | null>(null)
   const [rodando, setRodando] = useState(false)
   const [abierta, setAbierta] = useState(false)
@@ -131,7 +131,10 @@ export function Bandeja() {
       if (st.compartirTiradas && st.repo && p.personaje) {
         void st.repo.compartirTirada({ personaje: p.personaje, texto: r.etiqueta, total: r.total, detalle: describir(r) }).catch(() => {})
       }
-      temporizador.current = window.setTimeout(() => setActivo(null), 7000)
+      // Si hay dados de aliados que sumar, el resultado se queda más tiempo para decidir
+      const pj = r.personaje ? st.personajes.find((x) => x.nombre === r.personaje) : undefined
+      const conDados = r.natural !== undefined && !!pj && st.beneficios.some((b) => b.para === pj.id && b.tipo === 'dado')
+      temporizador.current = window.setTimeout(() => setActivo(null), conDados ? 20000 : 7000)
     }, duracion)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [colaTiradas])
@@ -142,6 +145,9 @@ export function Bandeja() {
   }
 
   const visibles = useMemo(() => (activo ? dadosDe(activo) : []), [activo])
+  // Tras una tirada d20 de un personaje propio: los dados que le han dado sus aliados (Bardic Inspiration, Bless...)
+  const pj = activo?.personaje ? personajes.find((x) => x.nombre === activo.personaje) : undefined
+  const dadosAliados = activo?.natural !== undefined && pj ? beneficios.filter((b) => b.para === pj.id && b.tipo === 'dado' && b.dado && !activo.añadidos?.includes(b.id)) : []
 
   return (
     <>
@@ -162,6 +168,19 @@ export function Bandeja() {
               {activo.critico && activo.natural === 20 && <div className="rt-aviso">¡Natural 20!</div>}
               {activo.pifia && <div className="rt-aviso pifia">Natural 1</div>}
               <div className="fila-botones">
+                {dadosAliados.map((b) => (
+                  <button
+                    key={b.id}
+                    className="boton secundario"
+                    title={`De ${b.deNombre}${b.unaVez ? '. Se gasta al usarlo' : ''}`}
+                    onClick={() => {
+                      tirar({ etiqueta: `${activo.etiqueta} + ${b.nombre}`, formula: b.dado!, personaje: activo.personaje, sobre: activo, beneficio: b.id })
+                      if (b.unaVez) void repo?.borrarBeneficio(b.id).catch(() => {})
+                    }}
+                  >
+                    + {b.dado} {b.nombre}
+                  </button>
+                ))}
                 {activo.dano && (
                   <button
                     className="boton"
